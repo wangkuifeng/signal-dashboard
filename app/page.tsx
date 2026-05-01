@@ -30,6 +30,36 @@ async function getRules() {
   }
 }
 
+// 🚀 新增：状态徽标组件，处理数字类型和字符串类型，映射三种业务状态
+const StatusBadge = ({ status }: { status: number | string }) => {
+  const statusCode = Number(status); 
+
+  switch (statusCode) {
+    case 1:
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          正式启用
+        </span>
+      );
+    case 2:
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
+          灰度运行
+        </span>
+      );
+    case 0:
+    default:
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+          草稿 / 停用
+        </span>
+      );
+  }
+};
+
 export default async function RulesPage() {
   const rules = await getRules();
 
@@ -46,6 +76,7 @@ export default async function RulesPage() {
         
         {/* 指向新建规则表单 */}
         <Button asChild>
+          {/* 🚀 修复：将路由指向正确的 /rules */}
           <Link href="/rules">新建规则</Link>
         </Button>
       </div>
@@ -74,17 +105,8 @@ export default async function RulesPage() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    {rule.status === 1 ? (
-                      <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                        运行中
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-sm text-slate-500">
-                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                        已停用
-                      </span>
-                    )}
+                    {/* 🚀 修复：使用 StatusBadge 组件渲染状态 */}
+                    <StatusBadge status={rule.status} />
                   </TableCell>
                   <TableCell className="text-right text-slate-500">
                     {new Date(rule.created_at).toLocaleString("zh-CN")}

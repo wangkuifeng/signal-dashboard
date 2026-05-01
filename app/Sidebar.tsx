@@ -9,7 +9,7 @@ export default function Sidebar() {
   const navItems = [
     { name: "概览", href: "/" },
     { name: "规则管理", href: "/rules" },
-    { name: "信号字典", href: "/signals" },
+    { name: "信号字典", href: "/dictionary" },
   ];
 
   return (
@@ -23,7 +23,7 @@ export default function Sidebar() {
           const isOverviewActive = item.name === "概览" && pathname === "/";
           // 只要路径以 "/rules" 开头（包含 /rules/new），规则管理就高亮
           const isRulesActive = item.name === "规则管理" && pathname.startsWith("/rules");
-          const isDictionaryActive = item.name === "信号字典" && pathname.startsWith("/signals");
+          const isDictionaryActive = item.name === "信号字典" && pathname.startsWith("/dictionary"); // ⬅️ 这里也改成 /dictionary
 
           const isActive = isOverviewActive || isRulesActive || isDictionaryActive;
 
