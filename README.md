@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+我们来系统地梳理一下这个平台的目标用户（Personas）以及端到端的核心业务场景。
 
-## Getting Started
+一、 这个平台是给谁用的？（目标用户画像）
+这个系统的核心价值在于“业务自助”，避免每次新增一个报警规则或数据提取需求，都需要平台开发工程师去排期写 Flink SQL。
 
-First, run the development server:
+1. 车辆研发与标定工程师 (Vehicle R&D / Calibration)
+痛点：过去想看特定工况下的数据（比如：冬季低电量时的电池电压波动），只能等离线数仓 T+1 出表，或者求数据工程师临时拉数据。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+用法：在页面上配置条件（Temp < 0 AND SOC < 20%），下发规则。
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+价值：实现“影子模式”的动态数据采集，定向回收高价值数据，用于优化整车标定策略。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+2. 质量与售后监控专员 (Quality & After-Sales)
+痛点：无法第一时间发现潜在的批量硬件缺陷。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+用法：配置高危故障规则（如：Cell_Max_Temp > 60 或 Brake_Pedal_Error == 1），目标 Sink 选择 Kafka。
 
-## Learn More
+价值：结合下游的告警引擎，实现秒级的故障感知，触发主动客服介入或紧急维保召回。
 
-To learn more about Next.js, take a look at the following resources:
+3. 数据分析师 / 运营专员 (Data Analyst / Operations)
+痛点：缺乏实时的数据集市，无法快速搭建当天的活动大盘或车辆活跃度报表。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+用法：配置宽表提取规则，将需要的字段（VIN, 经纬度, 车速, 能耗）实时 Sink 到 ByteHouse。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+价值：利用 ByteHouse 极速的 OLAP 查询能力，结合 DataWind 进行拖拽式 BI 分析。
 
-## Deploy on Vercel
+4. 自动驾驶算法研究员 (AI / ADAS Researchers)
+痛点：全量 CAN 数据太大，训练模型只需要特定场景的 Corner Case（边缘场景）数据。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+用法：设定复杂的触发逻辑，将满足特定智驾行为的数据剥离出来，写入指定的 Kafka Topic，后续落入对象存储供模型训练。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+二、 核心业务场景与链路闭环 (End-to-End Scenarios)
+结合你提到的 ByteHouse 和 DataWind，我们可以梳理出车企中最典型的三套黄金链路：
+
+场景 A：实时大盘与自助 BI 分析（业务闭环）
+这就是你提到的 OLAP + BI 场景。
+
+链路：Signal Engine (UI 配置) -> Flink (提取字段) -> ByteHouse (建表入库) -> DataWind (直连查表)。
+
+玩法：运营人员在前端 UI 勾选了 车速、SOC、所在城市，并 Sink 到 ByteHouse 的 realtime_vehicle_status 表。
+
+产出：运营直接打开 DataWind，连接该表，5 分钟内拖拽出一个“全国各城市实时新能源车活跃度与平均电耗”的大屏看板。在这个过程中，平台工程师完全不需要介入。
+
+场景 B：高价值异常状态捕获与告警（响应闭环）
+链路：Signal Engine (UI 配置阈值) -> Flink (模式匹配) -> Kafka (高危预警 Topic) -> 告警分发中心 (微服务)。
+
+玩法：质量工程师配置了电池热失控的初期特征规则。
+
+产出：一旦车辆匹配该规则，一条包含精准 VIN 和当前位置的 JSON 消息会瞬间打入 Kafka。下游的告警微服务消费后，立刻通过企微/钉钉推送给对应的区域售后经理。
+
+场景 C：按需动态落盘，大幅降低存储成本（降本闭环）
+链路：Signal Engine (UI 配置落盘策略) -> Flink (过滤清洗) -> Kafka/Iceberg。
+
+玩法：车联网时序数据是 PB 级的，全量存没必要且极其昂贵。平台可以通过默认规则，只在车辆“点火、熄火、急加速、急减速、故障”等状态变化时才触发数据提取落盘。
+
+产出：通过 Flink 的精准过滤，将无用的平稳态数据丢弃，只保留有业务价值的关键帧，大幅节省云端存储费用。

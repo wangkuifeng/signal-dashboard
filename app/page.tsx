@@ -1,65 +1,106 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 
-export default function Home() {
+// 强制 Next.js 每次请求都去后端拉取最新数据，不要缓存
+export const dynamic = 'force-dynamic';
+
+// 服务端获取数据
+async function getRules() {
+  try {
+    const res = await fetch("http://localhost:8080/api/v1/rules", {
+      cache: "no-store", 
+    });
+    
+    if (!res.ok) {
+      console.error("后端返回错误:", res.status);
+      return [];
+    }
+    return res.json();
+  } catch (error) {
+    console.error("无法连接到 Go 后端，请确认 8080 端口服务已启动:", error);
+    return [];
+  }
+}
+
+export default async function RulesPage() {
+  const rules = await getRules();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="space-y-6">
+      {/* 页面头部 */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">规则管理</h2>
+          <p className="text-sm text-slate-500 mt-1">
+            管理动态路由规则，实时下发至 Flink 计算引擎。
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        
+        {/* 指向新建规则表单 */}
+        <Button asChild>
+          <Link href="/rules">新建规则</Link>
+        </Button>
+      </div>
+
+      {/* 数据表格区 */}
+      <div className="border border-slate-200 rounded-md bg-white shadow-sm">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+              <TableHead className="w-[80px]">ID</TableHead>
+              <TableHead>规则名称</TableHead>
+              <TableHead>输出目标 (Sink)</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead className="text-right">创建时间</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rules && rules.length > 0 ? (
+              rules.map((rule: any) => (
+                <TableRow key={rule.id}>
+                  <TableCell className="font-medium">{rule.id}</TableCell>
+                  <TableCell>{rule.rule_name}</TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
+                      {rule.sink_type}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {rule.status === 1 ? (
+                      <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                        运行中
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-sm text-slate-500">
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                        已停用
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right text-slate-500">
+                    {new Date(rule.created_at).toLocaleString("zh-CN")}
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={5} className="h-32 text-center text-slate-500">
+                  暂无规则数据。<br/>请点击右上角【新建规则】，或者检查 Go 后端 (localhost:8080) 是否正在运行。
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }
