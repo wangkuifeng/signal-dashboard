@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import useSWR from "swr";
+import { API_ENDPOINTS } from "@/lib/config"; // 🚀 引入提取好的 API 配置文件
 import { Input } from "@/components/ui/input";
 
 // 定义 SWR 的通用数据获取函数
@@ -10,14 +11,18 @@ const fetcher = (url: string) => fetch(url).then((res) => {
   return res.json();
 });
 
+// 定义全局常量空数组，避免渲染时产生不同的引用地址导致死循环
+const EMPTY_ARRAY: any[] = [];
+
 export default function DictionaryPage() {
+  // 🚀 使用配置文件中的统一路由
   const { data: signalDict, error, isLoading } = useSWR(
-    "http://localhost:8080/api/v1/dictionary", 
+    API_ENDPOINTS.dictionary, 
     fetcher,
     { revalidateOnFocus: false }
   );
 
-  const safeSignalDict = Array.isArray(signalDict) ? signalDict : [];
+  const safeSignalDict = Array.isArray(signalDict) ? signalDict : EMPTY_ARRAY;
 
   // 状态管理
   const [activeTab, setActiveTab] = useState("全部");
@@ -25,17 +30,20 @@ export default function DictionaryPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50; // 每页显示 50 条数据
 
+  // 🚀 修复逻辑：当过滤条件（Tab 或 搜索词）改变时，重置页码为 1
+  // 这必须放在 useEffect 中，不能放在渲染逻辑或 useMemo 中
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchKeyword]);
+
   // 提取所有不重复的 Domain
   const domains = useMemo(() => {
     const allDomains = safeSignalDict.map(s => s.domain).filter(Boolean);
     return ["全部", ...Array.from(new Set(allDomains))];
   }, [safeSignalDict]);
 
-  // 过滤数据 (分类 + 搜索)
+  // 过滤数据 (分类 + 搜索) - 纯计算逻辑
   const filteredSignals = useMemo(() => {
-    // 每次切换条件时，重置回第一页
-    setCurrentPage(1); 
-    
     return safeSignalDict.filter(s => {
       const matchTab = activeTab === "全部" || s.domain === activeTab;
       const matchSearch = 
@@ -112,7 +120,6 @@ export default function DictionaryPage() {
               currentTableData.map((signal, idx) => (
                 <tr key={`${signal.key}-${idx}`} className="hover:bg-slate-50 transition-colors">
                   <td className="px-6 py-3 font-mono font-medium text-slate-900">
-                    {/* 提供一键复制体验 */}
                     <button 
                       className="hover:text-blue-600 text-left transition-colors"
                       title="点击复制信号名称"

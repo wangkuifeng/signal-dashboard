@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
+import { API_ENDPOINTS } from "@/lib/config"; // 🚀 引入配置文件
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -12,18 +13,22 @@ const fetcher = (url: string) => fetch(url).then((res) => {
   return res.json();
 });
 
+// 🚀 定义全局常量空数组，避免渲染时频繁产生新引用触发 useMemo
+const EMPTY_ARRAY: any[] = [];
+
 export default function NewRulePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   // 获取信号字典 (包含 key, can_type, domain, data_type, desc)
+  // 🚀 修改 1：使用配置好的字典接口 URL
   const { data: signalDict, error: dictError, isLoading: dictLoading } = useSWR(
-    "http://localhost:8080/api/v1/dictionary", 
+    API_ENDPOINTS.dictionary, 
     fetcher,
     { revalidateOnFocus: false } // 字典不常变，离开页面再回来没必要重新拉
   );
 
-  const safeSignalDict = Array.isArray(signalDict) ? signalDict : [];
+  const safeSignalDict = Array.isArray(signalDict) ? signalDict : EMPTY_ARRAY;
 
   // --- 利用 useMemo 派生域分类和过滤逻辑，保证性能 ---
   
@@ -59,9 +64,7 @@ export default function NewRulePage() {
 
   const [globalLogic, setGlobalLogic] = useState("AND");
   
-  // 🚀 修改 1：初始状态为空数组，代表“无触发条件 / 持续采样透传”
   const [conditions, setConditions] = useState<any[]>([]);
-
   const [selectedFields, setSelectedFields] = useState<string[]>(["vin", "timestamp"]);
 
   // --- 处理函数 ---
@@ -105,7 +108,6 @@ export default function NewRulePage() {
     }
   };
 
-  // 🚀 修改 3 (验证逻辑)：允许 conditions 为空；如果有则必须填完
   const handleValidate = () => {
     if (conditions.length > 0 && conditions.some(c => !c.signal || !c.value)) {
       alert("⚠️ 校验失败：存在未填写的条件行，或信号名称有误。");
@@ -148,7 +150,6 @@ export default function NewRulePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // 🚀 修改 3 (提交逻辑)：允许 conditions 为空；如果有则必须填完
     if (conditions.length > 0 && conditions.some(c => !c.signal || !c.value)) {
       alert("您已添加了触发条件，请完整填写信号和阈值，或将其删除后再提交。");
       return;
@@ -157,7 +158,8 @@ export default function NewRulePage() {
     setLoading(true);
     const payload = buildPayload();
     try {
-      const response = await fetch("http://localhost:8080/api/v1/rules", {
+      // 🚀 修改 2：使用配置好的规则接口 URL
+      const response = await fetch(API_ENDPOINTS.rules, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -256,7 +258,6 @@ export default function NewRulePage() {
           </div>
           
           <div className="space-y-3">
-            {/* 🚀 修改 2：空条件时的友好 UI 提示 */}
             {conditions.length === 0 ? (
               <div className="p-8 bg-slate-50 border border-dashed border-slate-300 rounded-md flex flex-col items-center justify-center">
                 <p className="text-sm font-medium text-slate-700">当前处于「全量透传 / 持续采样」模式</p>

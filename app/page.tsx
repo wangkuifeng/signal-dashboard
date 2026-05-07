@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import useSWR from "swr";
+import { API_ENDPOINTS } from "@/lib/config"; // 引入统一的 API 配置文件
 import {
   Table,
   TableBody,
@@ -14,7 +15,10 @@ import { Button } from "@/components/ui/button";
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
-// 状态徽标组件
+/**
+ * 状态徽标组件
+ * 用于根据规则状态码显示不同的 UI 样式
+ */
 const StatusBadge = ({ status }: { status: number | string }) => {
   const statusCode = Number(status); 
   switch (statusCode) {
@@ -43,23 +47,30 @@ const StatusBadge = ({ status }: { status: number | string }) => {
 };
 
 export default function RulesPage() {
-  // 使用 SWR 管理数据流
-  const { data: rules, mutate } = useSWR("http://localhost:8080/api/v1/rules", fetcher);
+  /**
+   * 使用 SWR 管理数据流
+   * API 地址已替换为配置文件中的 rules 路径
+   */
+  const { data: rules, mutate } = useSWR(API_ENDPOINTS.rules, fetcher);
 
-  // 🚀 处理状态切换逻辑
+  /**
+   * 处理状态切换逻辑
+   * 通过 PATCH 请求更新规则的启用/停用状态
+   */
   const handleToggleStatus = async (id: number, currentStatus: number) => {
-    // 如果当前是启用(1)，则目标是停用(0)；否则目标是启用(1)
+    // 切换逻辑：启用(1) -> 停用(0)；其他 -> 启用(1)
     const nextStatus = currentStatus === 1 ? 0 : 1;
 
     try {
-      const res = await fetch(`http://localhost:8080/api/v1/rules/${id}/status`, {
+      // 使用配置文件中的动态 URL 函数
+      const res = await fetch(API_ENDPOINTS.ruleStatus(id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
 
       if (res.ok) {
-        // 成功后告知 SWR 重新拉取数据，页面会自动更新
+        // 成功后通知 SWR 重新获取数据以刷新 UI
         mutate(); 
       } else {
         alert("操作失败");
@@ -111,7 +122,7 @@ export default function RulesPage() {
                     {new Date(rule.created_at).toLocaleString("zh-CN")}
                   </TableCell>
                   <TableCell className="text-right">
-                    {/* 🚀 动态操作按钮 */}
+                    {/* 根据状态动态显示操作按钮 */}
                     {rule.status === 1 ? (
                       <Button 
                         variant="outline" 
